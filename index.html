@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-title" content="桌遊轉盤">
+<meta name="referrer" content="no-referrer">
+<title>桌遊轉盤</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 16px 48px; background: #f7f3ee; color: #4d4a48;
+         font-family: -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif; text-align: center; }
+  h1 { margin: 0 0 4px; font-size: 1.6rem; }
+  p.sub { margin: 0 0 16px; color: #8d8782; }
+  .stage { position: relative; width: min(94vw, 640px); margin: 0 auto; }
+  canvas { width: 100%; aspect-ratio: 1; display: block; }
+  .pointer { position: absolute; top: -6px; left: 50%; transform: translateX(-50%); z-index: 2;
+             width: 0; height: 0; border-left: 18px solid transparent; border-right: 18px solid transparent;
+             border-top: 34px solid #b5706f; }
+  button { font: inherit; border: 0; border-radius: 999px; cursor: pointer; padding: 8px 18px; background: #e3dcd3; color: #4d4a48; }
+  button:disabled { opacity: .5; cursor: default; }
+  #spin { background: #b5706f; color: #fff; font-size: 1.3rem; padding: 14px 48px; margin: 16px 0; }
+  dialog { border: 0; border-radius: 24px; padding: 24px; width: min(90vw, 380px); text-align: center; color: inherit; }
+  dialog::backdrop { background: rgba(60, 50, 45, .5); }
+  dialog img, dialog .noimg { width: 100%; height: 300px; object-fit: contain; }
+  dialog .noimg { display: flex; align-items: center; justify-content: center; font-size: 6rem; }
+  dialog h2 { margin: 12px 0 16px; }
+  .tools { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 16px 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; max-width: 900px; margin: 0 auto; }
+  .card { background: #fff; border-radius: 16px; padding: 8px; border: 3px solid #a9bfa8; font-size: .85rem; border-radius: 16px; }
+  .filters { max-width: 900px; margin: 0 auto 4px; }
+  .row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 8px 0; align-items: center; }
+  .row b { min-width: 3em; }
+  .row button.on { background: #7f9c8e; color: #fff; }
+  .group { max-width: 900px; margin: 0 auto; }
+  .group h3 { text-align: left; margin: 20px 0 8px; }
+  .group .grid { margin: 0; }
+  .card small { display: block; color: #8d8782; margin-top: 2px; }
+  .card.off { opacity: .35; border-color: transparent; }
+  .card img, .card .noimg { width: 100%; height: 100px; object-fit: contain; display: block; margin-bottom: 6px; }
+  .card .noimg { font-size: 3rem; line-height: 100px; }
+  button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; color: #4d4a48; }
+  #spin, .row button.on { color: #fff; }
+  @media (max-width: 600px) {
+    body { padding: calc(14px + env(safe-area-inset-top)) 12px calc(32px + env(safe-area-inset-bottom)); }
+    h1 { font-size: 1.35rem; }
+    .row { gap: 6px; }
+    .row b { width: 100%; }
+    .row button, .tools button { padding: 8px 12px; font-size: .9rem; }
+    .grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .card { padding: 6px; font-size: .8rem; }
+    .card img, .card .noimg { height: 76px; }
+  }
+  .notice { max-width: 420px; margin: 0 auto 16px; background: #f3ddd7; border-radius: 16px; padding: 12px; }
+  .manage { max-width: 420px; margin: 32px auto 0; text-align: left; background: #fff; border-radius: 20px; padding: 16px; }
+  .manage label { display: block; margin: 10px 0; }
+  .manage input, .manage select { font: inherit; width: 100%; padding: 8px; border: 1px solid #e3dcd3; border-radius: 10px; background: #fff; }
+  .manage input[type=checkbox] { width: auto; }
+  .manage .row { justify-content: flex-start; }
+  .manage summary { cursor: pointer; font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>我的桌遊轉盤 🎲</h1>
+<p class="sub">今天要玩哪一款？<span id="count"></span></p>
+<div class="notice" id="empty" hidden>還沒有桌遊。到最下面按「匯入清單」，或自己新增一款。</div>
+<div class="stage"><div class="pointer"></div><canvas id="wheel" width="1280" height="1280"></canvas></div>
+<button id="spin">開始轉！</button>
+
+<dialog id="result">
+  <div>今天就玩</div>
+  <div id="pic"></div>
+  <h2 id="name"></h2>
+  <form method="dialog"><button>好！</button></form>
+</dialog>
+
+<h2>我的桌遊</h2>
+<p class="sub">先選年齡和類型，再點卡片決定要不要進轉盤（有綠框＝會進轉盤）</p>
+<div class="filters">
+  <div class="row" id="ages"><b>年齡</b></div>
+  <div class="row" id="types"><b>類型</b></div>
+</div>
+<div class="tools">
+  <button data-pick="all">顯示中的全放進</button>
+  <button data-pick="none">顯示中的全拿出</button>
+  <button data-pick="multi">拿掉單人益智遊戲</button>
+  <button id="remove">刪除桌遊</button>
+</div>
+<div id="grid"></div>
+<p class="sub">年齡是「建議起始年齡」；有「約」的是估計值，請以盒子為準。</p>
+
+<div class="manage">
+  <b>清單管理</b>
+  <p class="sub">清單只存在這台裝置的瀏覽器裡，換手機或清除資料前請先下載備份。</p>
+  <div class="row">
+    <button id="import">匯入清單</button>
+    <button id="export">下載備份</button>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+  </div>
+  <details>
+    <summary>自己新增一款</summary>
+    <form id="add">
+      <label>名稱<input name="name" required maxlength="40"></label>
+      <label>建議起始年齡<input name="age" type="number" min="1" max="99" value="5" required></label>
+      <label>類型<select name="type"></select></label>
+      <label>照片（可不放）<input name="photo" type="file" accept="image/*"></label>
+      <label><input name="solo" type="checkbox"> 單人遊戲</label>
+      <button>新增</button>
+    </form>
+  </details>
+</div>
+
+<script>
+// 這個頁面本身不含任何清單：桌遊由使用者匯入或新增，只存在瀏覽器裡
+const AGES = [["3–4 歲起", 1, 4], ["5–6 歲起", 5, 6], ["7 歲以上", 7, 99]];
+const TYPES = ["策略", "卡牌派對", "動手反應", "記憶觀察", "合作闖關", "邏輯解謎", "學習表達", "棋類", "其他"];
+const KEY = "boardgame-games";
+let GAMES = [];
+
+// 檢查匯入或存檔的每一筆，只收網路圖片或手機裡的照片
+function clean(raw) {
+  const name = String(raw && raw.name || "").trim().slice(0, 40);
+  if (!name) return null;
+  const image = /^(https:\/\/|data:image\/)/.test(raw.image) ? raw.image : "";
+  return { name, image, age: Math.min(99, Math.max(1, parseInt(raw.age) || 5)),
+           type: TYPES.includes(raw.type) ? raw.type : "其他", guess: !!raw.guess, solo: !!raw.solo };
+}
+
+function load(list) {
+  const g = { ...list, src: list.image, img: new Image(), ok: false };
+  g.img.onload = () => { g.ok = true; draw(); };
+  if (g.src) g.img.src = g.src;
+  return g;
+}
+
+const plain = () => GAMES.map(({ name, image, age, type, guess, solo }) => ({ name, image, age, type, guess, solo }));
+
+function save(list) {
+  try { localStorage.setItem(KEY, JSON.stringify(list)); }
+  catch { alert("手機空間不夠，沒有存成功。請少放幾張照片。"); return false; }
+  return true;
+}
+
+const COLORS = ["#e8c4c4", "#f2d9b8", "#e9e2b5", "#c5d8c0", "#bcd5da", "#c9cbe3", "#dcc7df"];
+const canvas = document.getElementById("wheel"), ctx = canvas.getContext("2d");
+const spinBtn = document.getElementById("spin"), grid = document.getElementById("grid");
+let off = new Set();
+try { off = new Set(JSON.parse(localStorage.getItem("boardgame-off") || "[]")); } catch {}
+let angle = 0, spinning = false;
+const ageOn = new Set(), typeOn = new Set();   // 空的代表全部
+const shown = g => (!ageOn.size || AGES.some(([label, lo, hi]) => ageOn.has(label) && g.age >= lo && g.age <= hi))
+  && (!typeOn.size || typeOn.has(g.type));
+
+const active = () => GAMES.filter(g => shown(g) && !off.has(g.name));
+
+function draw() {
+  const list = active(), n = list.length, c = canvas.width / 2, r = c - 10;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.save();
+  ctx.translate(c, c);
+  ctx.rotate(angle);
+  const step = Math.PI * 2 / (n || 1);
+  const small = canvas.clientWidth < 500, iconOnly = small && n > 12;
+  list.forEach((g, i) => {
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r, i * step, (i + 1) * step); ctx.closePath();
+    // 最後一格避免和第一格同色
+    ctx.fillStyle = COLORS[(i === n - 1 && i % COLORS.length === 0) ? 3 : i % COLORS.length];
+    ctx.fill();
+    ctx.save();
+    ctx.rotate((i + .5) * step);
+    const s = Math.min(iconOnly ? 210 : 150, 2 * (r - 90) * Math.sin(Math.min(step, Math.PI / 2) / 2) * .9);
+    if (g.ok) {
+      const k = s / Math.max(g.img.width, g.img.height);
+      ctx.save(); ctx.translate(r - s / 2 - 16, 0); ctx.rotate(Math.PI / 2);
+      ctx.drawImage(g.img, -g.img.width * k / 2, -g.img.height * k / 2, g.img.width * k, g.img.height * k);
+      ctx.restore();
+    }
+    if (!iconOnly || !g.ok) {
+      ctx.fillStyle = "#4d4a48"; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      ctx.font = `600 ${small ? 44 : n > 20 ? 26 : 34}px "PingFang TC", sans-serif`;
+      ctx.fillText(g.name, r - s - 30, 0, r - s - 120);
+    }
+    ctx.restore();
+  });
+  ctx.beginPath(); ctx.arc(0, 0, 70, 0, Math.PI * 2); ctx.fillStyle = "#fff"; ctx.fill();
+  ctx.restore();
+  ctx.font = "64px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText("🎲", c, c);
+}
+
+function picture(g) {
+  const el = document.createElement("div");
+  el.className = "noimg"; el.textContent = "🎲";
+  const img = new Image();
+  img.alt = g.name;
+  img.onload = () => el.replaceWith(img);
+  if (g.src) img.src = g.src;
+  return el;
+}
+
+const cards = new Map(), groups = [];
+let removing = false;
+
+function refresh() {
+  document.getElementById("empty").hidden = GAMES.length > 0;
+  const n = active().length;
+  document.getElementById("count").textContent = `轉盤裡有 ${n} 款`;
+  spinBtn.disabled = spinning || n === 0;
+  GAMES.forEach(g => {
+    const card = cards.get(g);
+    card.hidden = !shown(g);
+    card.classList.toggle("off", off.has(g.name));
+    card.setAttribute("aria-pressed", !off.has(g.name));
+  });
+  groups.forEach(({ box, list }) => box.hidden = !list.some(shown));
+  localStorage.setItem("boardgame-off", JSON.stringify([...off]));
+  draw();
+}
+
+function render() {
+  grid.replaceChildren(); cards.clear(); groups.length = 0;
+  TYPES.forEach(type => {
+    const list = GAMES.filter(g => g.type === type);
+    if (!list.length) return;
+    const box = document.createElement("section"), title = document.createElement("h3"), inner = document.createElement("div");
+    box.className = "group"; inner.className = "grid"; title.textContent = type;
+    list.forEach(g => {
+      const card = document.createElement("button"), tag = document.createElement("small");
+      card.className = "card";
+      tag.textContent = `${g.guess ? "約 " : ""}${g.age} 歲起${g.solo ? "・單人" : ""}`;
+      card.append(picture(g), g.name, tag);
+      card.onclick = () => {
+        if (spinning) return;
+        if (removing) {
+          if (!confirm(`要從清單刪除「${g.name}」嗎？`)) return;
+          const next = plain().filter(x => x.name !== g.name);
+          if (save(next)) { off.delete(g.name); setGames(next); }
+          return;
+        }
+        off.has(g.name) ? off.delete(g.name) : off.add(g.name); refresh();
+      };
+      cards.set(g, card); inner.append(card);
+    });
+    box.append(title, inner); grid.append(box); groups.push({ box, list });
+  });
+  refresh();
+}
+
+function setGames(list) { GAMES = list.map(load); render(); }
+
+// 同名的用新資料取代，其他保留
+function merge(incoming) {
+  const map = new Map(plain().map(g => [g.name, g]));
+  incoming.forEach(g => map.set(g.name, g));
+  const next = [...map.values()];
+  if (!save(next)) return false;
+  setGames(next);
+  return true;
+}
+
+function importText(text) {
+  const data = JSON.parse(text);
+  if (data.app !== "boardgame-wheel" || !Array.isArray(data.games)) throw new Error("格式不對");
+  const list = data.games.map(clean).filter(Boolean);
+  return merge(list) ? list.length : 0;
+}
+
+const file = document.getElementById("file");
+document.getElementById("import").onclick = () => { if (!spinning) file.click(); };
+file.onchange = async () => {
+  if (!file.files[0]) return;
+  try {
+    const n = importText(await file.files[0].text());
+    if (n) alert(`匯入 ${n} 款桌遊`);
+  } catch { alert("讀不了這個檔案，請選桌遊清單的匯入檔。"); }
+  file.value = "";
+};
+
+document.getElementById("export").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: "boardgame-wheel", version: 1, games: plain() })], { type: "application/json" }));
+  a.download = `桌遊備份_${new Date().toLocaleDateString("sv")}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+
+// 照片縮小後再存，避免塞滿手機空間
+async function shrink(f) {
+  const bmp = await createImageBitmap(f), k = Math.min(1, 400 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas");
+  c.width = bmp.width * k; c.height = bmp.height * k;
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", .8);
+}
+
+const form = document.getElementById("add");
+TYPES.forEach(t => form.elements.type.add(new Option(t)));
+form.onsubmit = async e => {
+  e.preventDefault();
+  if (spinning) return;
+  const f = form.elements, name = f.name.value.trim();
+  if (GAMES.some(g => g.name === name) && !confirm(`已經有「${name}」，要用新資料取代嗎？`)) return;
+  let image = "";
+  try { if (f.photo.files[0]) image = await shrink(f.photo.files[0]); }
+  catch { alert("這張照片讀不了，換一張試試。"); return; }
+  const g = clean({ name, image, age: f.age.value, type: f.type.value, solo: f.solo.checked });
+  if (g && merge([g])) form.reset();
+};
+
+const removeBtn = document.getElementById("remove");
+removeBtn.onclick = () => {
+  removing = !removing;
+  removeBtn.textContent = removing ? "完成刪除" : "刪除桌遊";
+  grid.style.outline = removing ? "3px dashed #b5706f" : "";
+};
+
+function chips(id, labels, set) {
+  const row = document.getElementById(id);
+  const all = ["全部", ...labels].map(label => {
+    const b = document.createElement("button");
+    b.textContent = label;
+    b.onclick = () => {
+      if (spinning) return;
+      if (label === "全部") set.clear();
+      else set.has(label) ? set.delete(label) : set.add(label);
+      all.forEach(x => x.classList.toggle("on", set.size ? set.has(x.textContent) : x.textContent === "全部"));
+      refresh();
+    };
+    row.append(b);
+    return b;
+  });
+  all[0].classList.add("on");
+}
+chips("ages", AGES.map(a => a[0]), ageOn);
+chips("types", TYPES, typeOn);
+
+document.querySelector(".tools").onclick = e => {
+  if (e.target.id === "remove") return;
+  const pick = e.target.dataset.pick;
+  if (!pick || spinning) return;
+  if (pick === "all") GAMES.filter(shown).forEach(g => off.delete(g.name));
+  if (pick === "none") GAMES.filter(shown).forEach(g => off.add(g.name));
+  if (pick === "multi") GAMES.filter(g => g.solo).forEach(g => off.add(g.name));
+  refresh();
+};
+
+spinBtn.onclick = () => {
+  const list = active(), n = list.length;
+  if (!n || spinning) return;
+  spinning = true; spinBtn.disabled = true;
+  // 先公平抽出結果，再把轉盤停到那一格（指針在正上方）
+  const win = Math.floor(Math.random() * n), step = Math.PI * 2 / n, full = Math.PI * 2;
+  const target = -Math.PI / 2 - (win + .5 + (Math.random() - .5) * .7) * step;
+  const from = angle, delta = ((target - from) % full + full) % full + full * 6;
+  const start = performance.now(), dur = 4500;
+  (function tick(now) {
+    const t = Math.min(1, Math.max(0, (now - start) / dur));
+    angle = from + delta * (1 - Math.pow(1 - t, 4));
+    draw();
+    if (t < 1) return requestAnimationFrame(tick);
+    spinning = false; spinBtn.disabled = false;
+    document.getElementById("name").textContent = list[win].name;
+    document.getElementById("pic").replaceChildren(picture(list[win]));
+    document.getElementById("result").showModal();
+  })(start);
+};
+
+let stored = [];
+try { stored = JSON.parse(localStorage.getItem(KEY) || "[]"); } catch {}
+setGames(stored.map(clean).filter(Boolean));
+addEventListener("resize", draw);
+</script>
+</body>
+</html>
