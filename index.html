@@ -75,17 +75,17 @@
 </dialog>
 
 <h2>我的桌遊</h2>
-<p class="sub">先選年齡和類型，再點卡片決定要不要進轉盤（有綠框＝會進轉盤）</p>
+<p class="sub">先選小孩幾歲和類型，再點卡片決定要不要進轉盤（有綠框＝會進轉盤）</p>
 <div class="filters">
-  <div class="row" id="ages"><b>年齡</b></div>
+  <div class="row" id="ages"><b>小孩幾歲</b></div>
   <div class="row" id="types"><b>類型</b></div>
+  <div class="row"><button id="clear">清除篩選</button></div>
 </div>
 <div class="tools">
   <button data-pick="all">顯示中的全放進</button>
   <button data-pick="none">顯示中的全拿出</button>
   <button data-pick="multi">拿掉單人益智遊戲</button>
   <button id="remove">刪除桌遊</button>
-  <button data-pick="clear">清除篩選</button>
 </div>
 <div id="grid"></div>
 <p class="sub">年齡是「建議起始年齡」；有「約」的是估計值，請以盒子為準。</p>
@@ -113,7 +113,7 @@
 
 <script>
 // 這個頁面本身不含任何清單：桌遊由使用者匯入或新增，只存在瀏覽器裡
-const AGES = [["3–4 歲起", 1, 4], ["5–6 歲起", 5, 6], ["7 歲以上", 7, 99]];
+const AGES = [3, 4, 5, 6, 7, 8];   // 選幾歲，就顯示這個年紀以下起的全部
 const TYPES = ["策略", "卡牌派對", "動手反應", "記憶觀察", "合作闖關", "邏輯解謎", "學習表達", "棋類", "其他"];
 const KEY = "boardgame-games";
 let GAMES = [];
@@ -149,7 +149,7 @@ let off = new Set();
 try { off = new Set(JSON.parse(localStorage.getItem("boardgame-off") || "[]")); } catch {}
 let angle = 0, spinning = false;
 const ageOn = new Set(), typeOn = new Set();   // 空的代表全部
-const shown = g => (!ageOn.size || AGES.some(([label, lo, hi]) => ageOn.has(label) && g.age >= lo && g.age <= hi))
+const shown = g => (!ageOn.size || g.age <= parseInt([...ageOn][0]))
   && (!typeOn.size || typeOn.has(g.type));
 
 const active = () => GAMES.filter(g => shown(g) && !off.has(g.name));
@@ -244,6 +244,12 @@ function render() {
     });
     box.append(title, inner); grid.append(box); groups.push({ box, list });
   });
+  // 沒有遊戲的類型不顯示按鍵；原本選著的也一併取消
+  document.querySelectorAll("#types button").forEach(b => {
+    if (b.textContent === "全部") return;
+    b.hidden = !GAMES.some(g => g.type === b.textContent);
+    if (b.hidden && typeOn.has(b.textContent)) b.click();
+  });
   refresh();
 }
 
@@ -315,7 +321,7 @@ removeBtn.onclick = () => {
   grid.style.outline = removing ? "3px dashed #b5706f" : "";
 };
 
-function chips(id, labels, set) {
+function chips(id, labels, set, single) {
   const row = document.getElementById(id);
   const all = ["全部", ...labels].map(label => {
     const b = document.createElement("button");
@@ -323,7 +329,8 @@ function chips(id, labels, set) {
     b.onclick = () => {
       if (spinning) return;
       if (label === "全部") set.clear();
-      else set.has(label) ? set.delete(label) : set.add(label);
+      else if (set.has(label)) set.delete(label);
+      else { if (single) set.clear(); set.add(label); }
       all.forEach(x => x.classList.toggle("on", set.size ? set.has(x.textContent) : x.textContent === "全部"));
       refresh();
     };
@@ -332,21 +339,24 @@ function chips(id, labels, set) {
   });
   all[0].classList.add("on");
 }
-chips("ages", AGES.map(a => a[0]), ageOn);
+chips("ages", AGES.map(a => `${a} 歲`), ageOn, true);
 chips("types", TYPES, typeOn);
 
 document.querySelector(".tools").onclick = e => {
   if (e.target.id === "remove") return;
   const pick = e.target.dataset.pick;
   if (!pick || spinning) return;
-  if (pick === "clear") {   // 年齡、類型回到「全部」，拿出的卡片也放回轉盤
-    off.clear();
-    document.querySelectorAll(".filters .row button:first-of-type").forEach(b => b.click());
-  }
   if (pick === "all") GAMES.filter(shown).forEach(g => off.delete(g.name));
   if (pick === "none") GAMES.filter(shown).forEach(g => off.add(g.name));
   if (pick === "multi") GAMES.filter(g => g.solo).forEach(g => off.add(g.name));
   refresh();
+};
+
+// 年齡、類型回到「全部」，拿出的卡片也放回轉盤
+document.getElementById("clear").onclick = () => {
+  if (spinning) return;
+  off.clear();
+  document.querySelectorAll("#ages button:first-of-type, #types button:first-of-type").forEach(b => b.click());
 };
 
 spinBtn.onclick = () => {
