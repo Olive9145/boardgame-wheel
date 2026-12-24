@@ -81,6 +81,7 @@
   <div class="row" id="types"><b>類型</b></div>
 </div>
 <div class="tools">
+  <button data-pick="clear">清除篩選</button>
   <button data-pick="all">顯示中的全放進</button>
   <button data-pick="none">顯示中的全拿出</button>
   <button data-pick="multi">拿掉單人益智遊戲</button>
@@ -338,6 +339,10 @@ document.querySelector(".tools").onclick = e => {
   if (e.target.id === "remove") return;
   const pick = e.target.dataset.pick;
   if (!pick || spinning) return;
+  if (pick === "clear") {   // 年齡、類型回到「全部」，拿出的卡片也放回轉盤
+    off.clear();
+    document.querySelectorAll(".filters .row button:first-of-type").forEach(b => b.click());
+  }
   if (pick === "all") GAMES.filter(shown).forEach(g => off.delete(g.name));
   if (pick === "none") GAMES.filter(shown).forEach(g => off.add(g.name));
   if (pick === "multi") GAMES.filter(g => g.solo).forEach(g => off.add(g.name));
