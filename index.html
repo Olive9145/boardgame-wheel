@@ -10,7 +10,7 @@
   * { box-sizing: border-box; }
   body { margin: 0; padding: 24px 16px 48px; background: #f7f3ee; color: #4d4a48;
          font-family: -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif; text-align: center; }
-  h1 { margin: 0 0 4px; font-size: 1.6rem; }
+  h1 { margin: 0 0 4px; font-size: 24px; }
   p.sub { margin: 0 0 16px; color: #8d8782; }
   .stage { position: relative; width: min(94vw, 640px); margin: 0 auto; }
   canvas { width: 100%; aspect-ratio: 1; display: block; }
@@ -43,7 +43,7 @@
   #spin, .row button.on { color: #fff; }
   @media (max-width: 600px) {
     body { padding: calc(14px + env(safe-area-inset-top)) 12px calc(32px + env(safe-area-inset-bottom)); }
-    h1 { font-size: 1.35rem; }
+    h1 { font-size: 24px; }
     .row { gap: 6px; }
     .row b { width: 100%; }
     .row button, .tools button { padding: 8px 12px; font-size: .9rem; }
@@ -64,7 +64,7 @@
 <link rel="apple-touch-icon" href="icon-512.png">
 </head>
 <body>
-<h1><img src="icon-192.png" alt="" width="40" height="40" style="border-radius:28%;vertical-align:middle;margin-right:8px">我的桌遊轉盤</h1>
+<h1><img src="icon-192.png" alt="" width="48" height="48" style="border-radius:28%;vertical-align:middle;margin-right:8px">我的桌遊轉盤</h1>
 <p class="sub">今天要玩哪一款？<span id="count"></span></p>
 <div class="notice" id="empty" hidden>還沒有桌遊。到最下面按「匯入備份」，或自己新增一款。</div>
 <div class="stage"><div class="pointer"></div><canvas id="wheel" width="1280" height="1280"></canvas></div>
